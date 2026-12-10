@@ -124,6 +124,64 @@ REGISTRY = {
         source = 'Michalski et al., QUANTEC, IJROBP 2010',
         fitted_on = 'solid rectum, photon, 1.8-2.0 Gy/fx',
     ),
+
+    # Provisional abdominal records for the first end-to-end calculation on the
+    # Saint-Luc adrenal cases. Each is a transfer from another site, cohort,
+    # endpoint and fractionation, chosen because a published adrenal SBRT study
+    # applied the same set; none is a decision of the project. The prefix
+    # 'prov_' is there so that no result quotes one without it. Parameters as
+    # reported in the sources named in each record, not from memory.
+    'prov_stomach_bleed_pan': Model(
+        name = 'prov_stomach_bleed_pan',
+        site = 'adrenal',
+        kind = 'lkb',
+        roi = 'Stomach',
+        alpha_beta = 2.5,
+        d_ref = 2.0,
+        params = {'n': 0.12, 'm': 0.49, 'td50': 180.0},
+        source = 'Pan et al. 2003 (conference abstract, not read), as reported by '
+                 'Holyoake et al., Radiother Oncol 2017, doi:10.1016/j.radonc.2017.04.024, and by '
+                 'Hoegen-Sassmannshausen et al., Cancers 2025, doi:10.3390/cancers17091533',
+        fitted_on = 'PROVISIONAL. GI bleeding after liver irradiation with hepatic '
+                    'arterial chemotherapy, photon, conventional or accelerated fractions, '
+                    'EQD2; the secondary sources disagree on the organ (duodenum in '
+                    'Holyoake, stomach in Hoegen-Sassmannshausen); alpha/beta 2.5 Gy as used '
+                    'by the latter',
+    ),
+    'prov_duodenum_g2_murphy': Model(
+        name = 'prov_duodenum_g2_murphy',
+        site = 'adrenal',
+        kind = 'lkb',
+        roi = 'Duodenum',
+        alpha_beta = 4.0,
+        n_ref = 1,
+        params = {'n': 0.12, 'm': 0.23, 'td50': 24.6},
+        source = 'Murphy et al., Int J Radiat Oncol Biol Phys 2010, doi:10.1016/j.ijrobp.2009.09.075; '
+                 'alpha/beta 4 Gy as used by Hoegen-Sassmannshausen et al., Cancers 2025',
+        fitted_on = 'PROVISIONAL. Grade 2 to 4 duodenal toxicity after a single fraction of '
+                    '25 Gy for pancreatic cancer, 73 patients, photon; the dose quantity is the '
+                    'physical dose of one fraction, so the model consumes the single-fraction '
+                    'equivalent dose (n_ref = 1); TD50 lies at the prescription, so the fit is '
+                    'supported only in a narrow band of single-fraction dose. Alternative to '
+                    'prov_duodenum_g3_holyoake: not active together (the same organ)',
+    ),
+    'prov_duodenum_g3_holyoake': Model(
+        name = 'prov_duodenum_g3_holyoake',
+        site = 'adrenal',
+        kind = 'lkb',
+        roi = 'Duodenum',
+        alpha_beta = 4.0,
+        n_ref = 25,
+        params = {'n': 0.193, 'm': 0.51, 'td50': 299.1},
+        source = 'Holyoake et al., Radiother Oncol 2017, doi:10.1016/j.radonc.2017.04.024, '
+                 'Table 3 and Methods (DuoLKB4)',
+        fitted_on = 'PROVISIONAL. Grade 3 or higher GI toxicity of the duodenum after '
+                    'conventionally fractionated chemoradiotherapy of the pancreas, 531 '
+                    'patients, photon; doses converted to the equivalent dose in 25 fractions '
+                    '(n_ref = 25), alpha/beta 4 Gy; the extrapolation to 8 Gy per fraction is '
+                    'the largest of the three. Alternative to prov_duodenum_g2_murphy: not '
+                    'active together (the same organ)',
+    ),
 }
 
 # Engine
