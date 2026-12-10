@@ -44,7 +44,7 @@ from tps5d.extractor.manifest import (check_dose_scale, check_manifest, discover
                                       read_manifest)
 from tps5d.extractor.provenance import (ProvenanceRecord, ProvenanceTable, mask_method_record)
 from tps5d.extractor.records import WorkingGrid
-from tps5d.extractor.roi_mapping import load_roi_mapping
+from tps5d.extractor.roi_mapping import load_roi_mapping, resolve_dicom_name
 
 from .compose import bed_to_eqd, compute_bed
 from .registry import evaluate
@@ -96,11 +96,24 @@ def evaluate_patient(manifest_path, models, mapping, *, pid, tau0_min, scheme = 
     if dup:
         raise ValueError(f"{manifest_path}: more than one row for arm(s) {dup}; use one manifest "
                          f"per candidate configuration")
+    unsupported = sorted(set(arms) - {'XT-NA', 'PT-NA'})
+    if unsupported:
+        raise ValueError(f"{manifest_path}: arms {unsupported} are not built by this driver "
+                         f"(adapted arms need adaptation time parameters that are not defined)")
     if 'XT-NA' not in arms:
         raise ValueError(f"{manifest_path}: the reference arm XT-NA is required")
 
     loaded = {(r.plan_uid, r.block_index): discover_and_load(r, search_dir = search_dir) for r in rows}
     check_manifest(rows, loaded)
+    # Resolve every ROI name before any dose work, so that an unmapped or absent
+    # structure fails here and not midway (evaluator design 8, engine contract).
+    for row in rows:
+        struct = loaded[(row.plan_uid, row.block_index)][2]
+        for roi in sorted({m.roi for m in models} | ({target} if target else set())):
+            resolve_dicom_name(struct, roi, mapping)
+    table.update(ProvenanceRecord(key = f"mapping:{pid}", kind = 'assumed',
+                                  source = "ROI mapping file (extractor design 9), set by hand",
+                                  content_hash = mapping.content_hash))
 
     strategies = []
     for row in rows:

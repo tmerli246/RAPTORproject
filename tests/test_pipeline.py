@@ -128,3 +128,26 @@ def test_a_logistic_model_is_refused(tmp_path):
     manifest, mapping = make_case(tmp_path, {'XT-NA': 30.0})
     with pytest.raises(ValueError, match = "needs dose metrics"):
         evaluate_patient(manifest, [logi], mapping, pid = 'p1', tau0_min = 0.0)
+
+
+def test_adapted_arm_and_a_shared_plan_uid_are_refused(tmp_path):
+    manifest, mapping = make_case(tmp_path, {'XT-NA': 30.0, 'PT-A': 20.0})
+    with pytest.raises(ValueError, match = "not built by this driver"):
+        evaluate_patient(manifest, [PAN], mapping, pid = 'p1', tau0_min = 34.2)
+    manifest, mapping = make_case(tmp_path, {'XT-NA': 30.0, 'PT-NA': 20.0})
+    rows = open(manifest).read().splitlines()
+    uid = rows[1].split(',')[0]
+    rows[2] = ','.join([uid] + rows[2].split(',')[1:])
+    open(manifest, 'w').write('\n'.join(rows) + '\n')
+    with pytest.raises(ValueError, match = "already has a dose for block 0"):
+        evaluate_patient(manifest, [PAN], mapping, pid = 'p1', tau0_min = 34.2)
+
+def test_an_unmapped_roi_fails_before_dose_work_and_the_mapping_is_in_provenance(tmp_path):
+    manifest, _ = make_case(tmp_path, {'XT-NA': 30.0})
+    (tmp_path / 'map2.csv').write_text("canonical_name,dicom_name\nStomach,Stomach\n", encoding = 'utf-8')
+    with pytest.raises(KeyError, match = "not in the ROI mapping"):
+        evaluate_patient(manifest, [PAN, MUR], load_mapping(str(tmp_path / 'map2.csv')),
+                         pid = 'p1', tau0_min = 0.0)
+    manifest, mapping = make_case(tmp_path, {'XT-NA': 30.0})
+    _, table = evaluate_patient(manifest, [PAN], mapping, pid = 'p1', tau0_min = 0.0)
+    assert table.get('mapping:p1').content_hash == mapping.content_hash

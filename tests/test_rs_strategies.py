@@ -112,7 +112,7 @@ def test_provenance_lists_models_and_placeholders(tmp_path):
     _, _, table = build_strategies(config(tmp_path))
     assert [r.key for r in table.query(kind = 'published')] == [
         'model:prov_duodenum_g2_murphy', 'model:prov_stomach_bleed_pan']
-    assert [r.key for r in table.query(kind = 'assumed')] == ['tau_pt:p1/PT-NA']
+    assert [r.key for r in table.query(kind = 'assumed')] == ['mapping:p1', 'tau_pt:p1/PT-NA']
 
 def test_swapped_file_is_caught_by_case_label_and_tag(tmp_path):
     cfg = config(tmp_path)
@@ -148,9 +148,34 @@ def test_configuration_checks():
     c = copy.deepcopy(base); c['endpoints'] = {'Stomach': 'no_such_model'}
     with pytest.raises(ValueError, match = "not in the registry"):
         check_config(c)
-    c = copy.deepcopy(base); c['cases'][0]['arms'] = {'XT-NA': 't', 'PT-A': 'u'}
+    c = copy.deepcopy(base); c['cases'][0]['arms'] = {'XT-NA': 't', 'PT-NA': 'u'}
     with pytest.raises(ValueError, match = "uses plan 'u'"):
         check_config(c)
     c = copy.deepcopy(base); c['cases'].append(dict(c['cases'][0]))
     with pytest.raises(ValueError, match = "unique 'pid'"):
         check_config(c)
+
+
+def test_adapted_arms_are_refused_not_built_free(tmp_path):
+    cfg = config(tmp_path)
+    cfg['cases'][0]['arms']['XT-A'] = 'proton_T1'
+    with pytest.raises(ValueError, match = "not built by this route"):
+        build_strategies(cfg)
+
+def test_provenance_lists_the_export_files_and_the_mapping(tmp_path):
+    _, _, table = build_strategies(config(tmp_path))
+    keys = [r.key for r in table]
+    assert 'dvh:p1/photon_0R/rob85' in keys and 'mapping:p1' in keys
+    assert 'RayStation cumulative DVH' in table.get('dvh:p1/proton_T1/rob').source
+    assert table.get('dvh:p1/proton_T1/rob').kind == 'measured'
+
+def test_dose_axis_mismatch_is_reported_before_roi_resolution(tmp_path):
+    import json as _json
+    cfg = config(tmp_path)
+    f = tmp_path / cfg['cases'][0]['files']['photon_0R']['rob85']
+    doc = _json.loads(f.read_text())
+    doc['dose_Gy'] = [x * 1.001 for x in doc['dose_Gy']]
+    doc['rois'] = {}
+    f.write_text(_json.dumps(doc))
+    with pytest.raises(ValueError, match = "dose axis differs"):
+        build_strategies(cfg)

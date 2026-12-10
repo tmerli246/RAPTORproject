@@ -53,6 +53,10 @@ from .dvh_route import NtcpRange, ntcp_from_course_dvh, scenario_range
 from .registry import REGISTRY
 
 ARMS = tuple(ARM_OF.values())
+# Arms this route can build: an adapted arm needs the adaptation increment of
+# the time parameters (tau0 + dtau, dtau), which are not defined for the first
+# calculation, so it is refused rather than built with a zero cost.
+SUPPORTED_ARMS = ('XT-NA', 'PT-NA')
 NOMINAL_TOL_PCT = 1e-6
 
 
@@ -113,6 +117,11 @@ def check_config(cfg):
         bad = sorted(set(c['arms']) - set(ARMS))
         if bad:
             raise ValueError(f"case {c['pid']!r}: unknown arms {bad}; known: {list(ARMS)}")
+        unsupported = sorted(set(c['arms']) - set(SUPPORTED_ARMS))
+        if unsupported:
+            raise ValueError(f"case {c['pid']!r}: arms {unsupported} are not built by this route "
+                             f"(adapted arms need adaptation time parameters that are not "
+                             f"defined); supported: {list(SUPPORTED_ARMS)}")
         for arm, tag in c['arms'].items():
             if tag not in c['files'] or not c['files'][tag]:
                 raise ValueError(f"case {c['pid']!r}: arm {arm} uses plan {tag!r}, which has no files")
@@ -156,13 +165,18 @@ def evaluate_plan(case, arm, cfg, table = None):
         raise ValueError(f"case {pid!r}: plan {tag!r} has no scenario group {nominal_group!r}")
 
     ref = exports[nominal_group]
+    for g, ex in exports.items():
+        if not np.allclose(ex.dose_gy, ref.dose_gy, atol = 1e-9):
+            raise ValueError(f"{ex.path}: dose axis differs from that of {ref.path}")
+        if table is not None:
+            table.update(_export_record(f"dvh:{pid}/{tag}/{g}", ex))
+    if table is not None:
+        table.update(_mapping_record(f"mapping:{pid}", mapping))
     ntcp, ranges = {}, {}
     for roi, model_name in cfg['endpoints'].items():
         model = REGISTRY[model_name]
         curves = {g: resolve_roi(ex, roi, mapping) for g, ex in exports.items()}
         for g, ex in exports.items():
-            if not np.allclose(ex.dose_gy, ref.dose_gy, atol = 1e-9):
-                raise ValueError(f"{ex.path}: dose axis differs from that of {ref.path}")
             if np.max(np.abs(curves[g].nominal - curves[nominal_group].nominal)) > NOMINAL_TOL_PCT:
                 raise ValueError(f"{ex.path}: nominal DVH of {roi!r} differs from that of "
                                  f"{ref.path}; the groups should share one nominal dose")
@@ -172,6 +186,23 @@ def evaluate_plan(case, arm, cfg, table = None):
                                                      curves[g].scenarios, n_fx, model)
     return PlanResult(pid = pid, arm = arm, tag = tag, n_fx = n_fx, ntcp = ntcp, ranges = ranges,
                       files = [e.path for e in exports.values()])
+
+
+def _export_record(key, ex):
+    """Provenance of one export file: the DVH is RayStation's own, not computed here."""
+    with open(ex.path, 'rb') as f:
+        digest = hashlib.sha256(f.read()).hexdigest()[:16]
+    return ProvenanceRecord(
+        key = key, kind = 'measured',
+        source = f"RayStation cumulative DVH export ({ex.scenario_group}, {ex.n_scenarios} scenarios); "
+                 f"course dose axis 0 to {ex.max_dose_gy:g} Gy in steps of {ex.sample_gy:g} Gy",
+        content_hash = digest)
+
+
+def _mapping_record(key, mapping):
+    return ProvenanceRecord(key = key, kind = 'assumed',
+                            source = "ROI mapping file (extractor design 9), set by hand",
+                            content_hash = mapping.content_hash)
 
 
 def _model_record(model):

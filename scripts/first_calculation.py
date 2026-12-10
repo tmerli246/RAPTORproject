@@ -31,9 +31,8 @@ import numpy as np
 
 from tps5d.allocator import figures
 from tps5d.allocator.capacity import capacity_sweep, full_occupancy_min
-from tps5d.allocator.policies import POLICIES
 from tps5d.allocator.report import dominance_counts, to_csv
-from tps5d.allocator.solve import solve_dp, solve_exact, solve_lp
+from tps5d.allocator.solve import solve_dp, solve_exact
 from tps5d.core.schema import Cohort, Facility
 from tps5d.evaluator.rs_strategies import build_strategies, load_case_config
 
@@ -111,10 +110,16 @@ def main(config_path, outdir):
         fac = Facility(f * full, 0.0, 1)
         gaps.append(abs(solve_exact(cohort, fac).mean_dntcp - solve_dp(cohort, fac).mean_dntcp))
     _, dom = dominance_counts(cohort)
-    commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output = True,
-                            text = True).stdout.strip()
+    try:
+        commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output = True, text = True,
+                                cwd = os.path.dirname(os.path.abspath(__file__))).stdout.strip() or 'unknown'
+    except OSError:
+        commit = 'unknown'
     info = {'label': cfg.get('label'), 'git_commit': commit, 'patients': n_pat,
-            'strategies': len(strategies), 'max_abs_diff_exact_vs_dp': max(gaps),
+            'strategies': len(strategies), 'max_abs_diff_exact_vs_dp': float(max(gaps)),
+            # the DP rounds machine time up to 0.1 min; at the capacities swept here every
+            # occupancy is exact, so any gap above 1e-9 is a disagreement to look at
+            'solvers_agree': bool(max(gaps) <= 1e-9),
             'lp_dominated_options': dom['n_lp'], 'pareto_dominated_options': dom['n_pareto'],
             'tau0_min_placeholder': cfg['tau0_min'], 'endpoints': cfg['endpoints']}
     with open(os.path.join(outdir, 'run_info.json'), 'w') as f:
