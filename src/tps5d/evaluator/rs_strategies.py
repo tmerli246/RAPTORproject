@@ -17,7 +17,7 @@ names, never DVH values, and lives outside the repository):
       "dvh_dir": "/path/to/exports",            directory the file names are relative to
       "cases": [
         {"pid": "p1",                           patient identifier in the Strategy records
-         "case_label": "Adrenal_unilat_2",      must equal the label inside every export file
+         "case_label": "Case_1",                 must equal the label inside every export file
          "n_fx": 5,                             delivered fractions (never read from the files)
          "roi_mapping": "map_p1.csv",           canonical_name,dicom_name CSV, relative to dvh_dir
          "accepted_n_fx_exceptions": ["photon_0R"],   plan tags whose file n_fx may differ
