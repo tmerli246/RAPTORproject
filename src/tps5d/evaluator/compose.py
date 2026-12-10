@@ -210,6 +210,25 @@ def bed_to_eqd2(bed_total, alpha_beta: float):
     return result
 
 
+def bed_to_eqd(bed_total, alpha_beta: float, *, d_ref: float = None, n_ref: float = None):
+    """Equivalent dose at a reference fractionation, via ntcp.eqd_from_bed.
+
+    The generalisation of bed_to_eqd2 for a model fitted on a dose at a fixed
+    dose per fraction (d_ref) or in a fixed number of fractions (n_ref). The
+    same ordering rule applies: call it once, on the summed BED field. With
+    neither argument it is bed_to_eqd2.
+
+    Returns
+    -------
+    Same type as `bed_total`, same geometry, equivalent-dose values.
+    """
+    array = ntcp.eqd_from_bed(bed_total.imageArray, alpha_beta, d_ref = d_ref, n_ref = n_ref)
+
+    result = bed_total.copy()
+    result._imageArray = np.asarray(array, dtype=np.float32)
+    return result
+
+
 def reduce_to_dvh(eqd2_field, roi_mask, *, max_dvh: float = None):
     """DVH of an accumulated EQD2 field over one ROI, evaluator design 7.1's cache boundary.
 

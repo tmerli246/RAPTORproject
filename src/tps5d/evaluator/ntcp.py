@@ -25,8 +25,46 @@ def bed(dose, n_fx, ab):
     d = dose / n_fx
     return dose * (1.0 + d / ab)
 
+def eqd_from_bed(bed_total, ab, d_ref = None, n_ref = None):
+    """Convert an accumulated BED to the equivalent dose at a reference fractionation.
+
+    bed_total : accumulated BED (Gy), scalar or array
+    ab        : alpha/beta (Gy)
+    d_ref     : reference dose per fraction (Gy). The equivalent dose is the
+                total dose D at d_ref per fraction with the same BED:
+                D = BED / (1 + d_ref / ab). d_ref = 2 is EQD2
+    n_ref     : reference number of fractions. The equivalent dose is the
+                total dose D delivered in n_ref fractions with the same BED:
+                D (1 + D / (n_ref ab)) = BED. n_ref = 1 is the
+                single-fraction equivalent dose
+
+    At most one of d_ref and n_ref is given; neither means d_ref = 2, so that
+    the default reproduces eqd2_from_bed. The two references are different
+    quantities and coincide only at one dose (D = d_ref = D / n_ref).
+
+    The positive root of the quadratic for n_ref is evaluated as
+    2 BED / (1 + sqrt(1 + 4 BED / k)) with k = n_ref ab. It equals
+    (k / 2) (sqrt(1 + 4 BED / k) - 1) algebraically, but the latter subtracts
+    two nearly equal numbers when BED << k and loses relative precision.
+    """
+    if d_ref is not None and n_ref is not None:
+        raise ValueError("give d_ref or n_ref, not both")
+    if not ab > 0:
+        raise ValueError(f"alpha/beta must be positive, got {ab!r}")
+    b = np.asarray(bed_total, dtype = float)
+    if n_ref is None:
+        d = 2.0 if d_ref is None else d_ref
+        if not d > 0:
+            raise ValueError(f"d_ref must be positive, got {d_ref!r}")
+        return b / (1.0 + d / ab)
+    if not n_ref > 0:
+        raise ValueError(f"n_ref must be positive, got {n_ref!r}")
+    k = n_ref * ab
+    b = np.clip(b, 0.0, None)
+    return 2.0 * b / (1.0 + np.sqrt(1.0 + 4.0 * b / k))
+
 def eqd2_from_bed(bed_total, ab):
-    """Convert an accumulated BED field to EQD2."""
+    """Convert an accumulated BED field to EQD2 (eqd_from_bed with d_ref = 2)."""
     return np.asarray(bed_total) / (1.0 + 2.0 / ab)
 
 def eqd2(dose, n_fx, ab):
